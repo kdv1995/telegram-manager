@@ -1,0 +1,220 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Bot {
+  id        String     @id @default(uuid()) @db.Uuid
+  userId    String     @db.Uuid
+  name      String
+  token     String
+  username  String?
+  status    BotStatus  @default(STOPPED)
+  lastError String?
+  welcomeMessage String?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  user    User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  updates BotUpdate[]
+  rules   ModerationRule[]
+  chats   BotChat[]
+  challengeConfig ChallengeConfig?
+  challengeAttempts ChallengeAttempt[]
+  spamConfig SpamConfig?
+  infractions Infraction[]
+  announcements Announcement[]
+
+  @@index([userId])
+  @@unique([userId, name])
+}
+
+model BotUpdate {
+  id         String   @id @default(uuid()) @db.Uuid
+  botId      String   @db.Uuid
+  updateId   Int
+  type       String
+  payload    Json
+  receivedAt DateTime @default(now())
+  bot        Bot      @relation(fields: [botId], references: [id], onDelete: Cascade)
+
+  @@unique([botId, updateId])
+}
+
+model ModerationRule {
+  id        String            @id @default(uuid()) @db.Uuid
+  botId     String            @db.Uuid
+  keyword   String
+  action    ModerationAction
+  createdAt DateTime          @default(now())
+  bot       Bot               @relation(fields: [botId], references: [id], onDelete: Cascade)
+
+  @@unique([botId, keyword])
+}
+
+model BotChat {
+  id             String   @id @default(uuid()) @db.Uuid
+  botId          String   @db.Uuid
+  chatId         String
+  title          String?
+  type           String
+  lastActivityAt DateTime @default(now())
+  bot            Bot      @relation(fields: [botId], references: [id], onDelete: Cascade)
+  members        BotChatMember[]
+
+  @@unique([botId, chatId])
+}
+
+model BotChatMember {
+  id             String           @id @default(uuid()) @db.Uuid
+  botChatId      String           @db.Uuid
+  telegramUserId String
+  username       String?
+  firstName      String?
+  lastName       String?
+  status         ChatMemberStatus @default(MEMBER)
+  lastSeenAt     DateTime         @default(now())
+  joinedAt       DateTime?
+  leftAt         DateTime?
+  chat           BotChat          @relation(fields: [botChatId], references: [id], onDelete: Cascade)
+
+  @@unique([botChatId, telegramUserId])
+}
+
+model User {
+  id        String   @id @default(uuid()) @db.Uuid
+  email     String   @unique
+  password  String
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  bots Bot[]
+}
+
+enum BotStatus {
+  STOPPED
+  RUNNING
+  ERROR
+}
+
+enum ModerationAction {
+  BAN
+  RESTRICT
+  DELETE_MESSAGE
+}
+
+enum ChatMemberStatus {
+  MEMBER
+  ADMINISTRATOR
+  RESTRICTED
+  KICKED
+  LEFT
+}
+
+model ChallengeConfig {
+  botId          String         @id @db.Uuid
+  type           ChallengeType  @default(BUTTON)
+  keyword        String?
+  timeoutSeconds Int            @default(60)
+  kickOnFail     Boolean        @default(true)
+  enabled        Boolean        @default(false)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  bot Bot @relation(fields: [botId], references: [id], onDelete: Cascade)
+}
+
+model ChallengeAttempt {
+  id             String           @id @default(uuid()) @db.Uuid
+  botId          String           @db.Uuid
+  chatId         String
+  telegramUserId String
+  status         ChallengeStatus
+  issuedAt       DateTime         @default(now())
+  resolvedAt     DateTime?
+  messageId      String?
+
+  bot Bot @relation(fields: [botId], references: [id], onDelete: Cascade)
+
+  @@index([botId, telegramUserId])
+}
+
+model SpamConfig {
+  botId                 String   @id @db.Uuid
+  maxMessagesPerMinute  Int      @default(20)
+  maxLinksPerMinute     Int      @default(5)
+  maxForwardsPerMinute  Int      @default(5)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  bot Bot @relation(fields: [botId], references: [id], onDelete: Cascade)
+}
+
+model Infraction {
+  id             String           @id @default(uuid()) @db.Uuid
+  botId          String           @db.Uuid
+  chatId         String?
+  telegramUserId String
+  type           SpamEventType
+  action         InfractionAction
+  messageId      String?
+  notes          String?
+  createdAt      DateTime         @default(now())
+
+  bot Bot @relation(fields: [botId], references: [id], onDelete: Cascade)
+
+  @@index([botId, telegramUserId])
+}
+
+model Announcement {
+  id                    String              @id @default(uuid()) @db.Uuid
+  botId                 String              @db.Uuid
+  chatId                String
+  text                  String
+  buttonLabel           String?
+  buttonUrl             String?
+  scheduleAt            DateTime
+  repeatIntervalSeconds Int?
+  pinDurationSeconds    Int?
+  status                AnnouncementStatus  @default(SCHEDULED)
+  lastRunAt             DateTime?
+  createdAt             DateTime            @default(now())
+
+  bot Bot @relation(fields: [botId], references: [id], onDelete: Cascade)
+
+  @@index([botId, scheduleAt])
+}
+
+enum ChallengeType {
+  BUTTON
+  KEYWORD
+}
+
+enum ChallengeStatus {
+  PENDING
+  PASSED
+  FAILED
+}
+
+enum SpamEventType {
+  MESSAGE
+  LINK
+  FORWARD
+}
+
+enum InfractionAction {
+  WARN
+  MUTE
+  BAN
+}
+
+enum AnnouncementStatus {
+  SCHEDULED
+  SENT
+  FAILED
+}

@@ -1,0 +1,5 @@
+Title: Full-Stack Telegram Bot Manager (NestJS + React)
+
+Short project description:
+
+Full-stack NestJS + Telegraf + React/Tailwind build for a Telegram bot manager. Backend: NestJS 11, Prisma/PostgreSQL, Telegraf polling/webhooks, JWT auth, moderation (keyword rules, welcome messages, chat/member tracking), SSE for live updates. Frontend: React 19 with Vite, Tailwind, TanStack Query, Axios, form validation, bot controls (start/stop), updates feed with pagination, moderation UI (rules, welcome message, chat/member actions). CI-ready TypeScript across API and web.
